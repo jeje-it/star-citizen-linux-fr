@@ -6,18 +6,27 @@ USERPATH="/home/$USER/Games/star-citizen/drive_c/Program Files/Roberts Space Ind
 LIVE_DIR="$USERPATH/LIVE"
 PTU_DIR="$USERPATH/PTU"
 TECH_PREVIEW_DIR="$USERPATH/TECH-PREVIEW"
+HOTFIX_DIR="$USERPATH/HOTFIX"
 
 # URL du fichier global.ini mise à jour (dépôt Scefra)
-TRANSLATION_URL="https://raw.githubusercontent.com/SPEED0U/Scefra/main/french_(france)/global.ini"
+TRANSLATION_URL="https://githubusercontent.com"
+DISCORD_URL="https://discord.com"
 
 show_menu() {
     clear
+    echo "=========================================="
+    echo "   Traduction Star Citizen - SCEFRA"
+    echo "   Discord : $DISCORD_URL"
+    echo "=========================================="
     echo "Menu :"
-    echo "1. Traduire la version Live"
+    echo "1. Traduire la version LIVE"
     echo "2. Traduire la version PTU"
     echo "3. Traduire la version TECH-PREVIEW"
-    echo "4. Récupérer le fichier de traduction dans le dossier du script"
-    echo "5. Quitter"
+    echo "4. Traduire la version HOTFIX"
+    echo "5. Récupérer le fichier de traduction dans le dossier StarCitizen"
+    echo "6. Rejoindre le Discord Scefra Community"
+    echo "0. Quitter"
+    echo "=========================================="
 }
 
 convert_to_utf8_bom() {
@@ -29,9 +38,44 @@ convert_to_utf8_bom() {
     local tmpfile="${filepath}.tmp"
     # Ajout du BOM EF BB BF hex au début du fichier
     echo -ne '\xEF\xBB\xBF' > "$tmpfile"
-    iconv -f UTF-8 -t UTF-8 "$filepath" >> "$tmpfile"
+    if ! iconv -f UTF-8 -t UTF-8 "$filepath" >> "$tmpfile"; then
+        echo "Erreur lors de la conversion avec iconv."
+        rm -f "$tmpfile"
+        return 1
+    fi
     mv "$tmpfile" "$filepath"
     echo "Conversion UTF-8 avec BOM effectuée sur $filepath"
+    return 0
+}
+
+download_translation() {
+    local dest_path="$1"
+    local temp_download="${dest_path}.download"
+
+    echo "Téléchargement en cours..."
+    # -f échoue proprement sur erreur HTTP (ex: 404), -sSL suit les redirections silencieusement
+    if ! curl -fsSL "$TRANSLATION_URL" -o "$temp_download"; then
+        echo "Erreur : Échec du téléchargement (vérifiez votre connexion internet ou l'URL)."
+        rm -f "$temp_download"
+        return 1
+    fi
+
+    # Vérification que le fichier téléchargé n'est pas vide
+    if [ ! -s "$temp_download" ]; then
+        echo "Erreur : Le fichier téléchargé est vide. Le fichier existant n'a pas été modifié."
+        rm -f "$temp_download"
+        return 1
+    fi
+
+    # Conversion UTF-8 BOM sur le fichier temporaire avant de remplacer l'ancien
+    if ! convert_to_utf8_bom "$temp_download"; then
+        rm -f "$temp_download"
+        return 1
+    fi
+
+    # Tout est valide : on remplace le fichier final en toute sécurité
+    mv "$temp_download" "$dest_path"
+    return 0
 }
 
 set_language() {
@@ -43,23 +87,33 @@ set_language() {
         return
     fi
 
-    echo "Création du fichier user.cfg dans $target_dir"
-    echo -e "g_language = french_(france)\ng_languageAudio = english" > "$target_dir/user.cfg"
-
     local localization_dir="$target_dir/data/Localization/french_(france)"
     if [ ! -d "$localization_dir" ]; then
         echo "Création du dossier de localisation $localization_dir"
         mkdir -p "$localization_dir"
     fi
 
-    echo "Téléchargement du fichier de traduction dans $localization_dir"
     local output_path="$localization_dir/global.ini"
 
-    curl -sSL "$TRANSLATION_URL" -o "$output_path"
+    if download_translation "$output_path"; then
+        echo "Création du fichier user.cfg dans $target_dir"
+        echo -e "g_language = french_(france)\ng_languageAudio = english" > "$target_dir/user.cfg"
+        echo "Installation du dernier fichier de traduction terminée avec succès."
+    else
+        echo "L'installation a été annulée suite à une erreur de téléchargement."
+    fi
 
-    convert_to_utf8_bom "$output_path"
+    read -p "Appuyez sur Entrée pour continuer..."
+}
 
-    echo "Installation du dernier fichier de traduction terminée."
+open_discord() {
+    echo "Lien Discord Scefra Community : $DISCORD_URL"
+    if command -v xdg-open &> /dev/null; then
+        xdg-open "$DISCORD_URL" &> /dev/null &
+        echo "Ouverture dans votre navigateur..."
+    else
+        echo "Copiez le lien ci-dessus pour l'ouvrir dans votre navigateur."
+    fi
     read -p "Appuyez sur Entrée pour continuer..."
 }
 
@@ -77,14 +131,21 @@ while true; do
             set_language "$TECH_PREVIEW_DIR"
             ;;
         4)
-            echo "Téléchargement du fichier de traduction dans le dossier du script"
-            output_path="$USERPATH/global.ini"
-            curl -sSL "$TRANSLATION_URL" -o "$output_path"
-            convert_to_utf8_bom "$output_path"
-            echo "Récupération terminée."
-            read -p "Appuyez sur Entrée pour continuer..."
+            set_language "$HOTFIX_DIR"
             ;;
         5)
+            output_path="$USERPATH/global.ini"
+            if download_translation "$output_path"; then
+                echo "Récupération terminée dans $output_path."
+            else
+                echo "La récupération a échoué."
+            fi
+            read -p "Appuyez sur Entrée pour continuer..."
+            ;;
+        6)
+            open_discord
+            ;;
+        0)
             exit 0
             ;;
         *)

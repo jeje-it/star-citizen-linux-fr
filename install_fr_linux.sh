@@ -78,6 +78,34 @@ download_translation() {
     return 0
 }
 
+# Crée ou met à jour user.cfg sans supprimer les réglages existants
+update_user_cfg() {
+    local cfg="$1/user.cfg"
+
+    if [ ! -f "$cfg" ]; then
+        echo "Création du fichier user.cfg dans $1"
+        printf 'g_language = french_(france)\ng_languageAudio = english\n' > "$cfg"
+        return
+    fi
+
+    echo "user.cfg existant détecté : mise à jour des lignes de langue uniquement."
+    cp "$cfg" "${cfg}.bak"
+
+    local pair key val
+    for pair in "g_language=french_(france)" "g_languageAudio=english"; do
+        key="${pair%%=*}"
+        val="${pair#*=}"
+        if grep -qE "^[[:space:]]*${key}[[:space:]]*=" "$cfg"; then
+            sed -i -E "s|^[[:space:]]*${key}[[:space:]]*=.*|${key} = ${val}|" "$cfg"
+        else
+            # Ajoute un retour à la ligne si le fichier ne se termine pas par un
+            [ -n "$(tail -c1 "$cfg")" ] && echo >> "$cfg"
+            echo "${key} = ${val}" >> "$cfg"
+        fi
+    done
+    echo "user.cfg mis à jour (sauvegarde : user.cfg.bak)."
+}
+
 set_language() {
     local target_dir="$1"
 
@@ -96,8 +124,7 @@ set_language() {
     local output_path="$localization_dir/global.ini"
 
     if download_translation "$output_path"; then
-        echo "Création du fichier user.cfg dans $target_dir"
-        echo -e "g_language = french_(france)\ng_languageAudio = english" > "$target_dir/user.cfg"
+        update_user_cfg "$target_dir"
         echo "Installation du dernier fichier de traduction terminée avec succès."
     else
         echo "L'installation a été annulée suite à une erreur de téléchargement."

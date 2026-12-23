@@ -9,8 +9,8 @@ TECH_PREVIEW_DIR="$USERPATH/TECH-PREVIEW"
 HOTFIX_DIR="$USERPATH/HOTFIX"
 
 # URL du fichier global.ini mise à jour (dépôt Scefra)
-TRANSLATION_URL="https://githubusercontent.com"
-DISCORD_URL="https://discord.com"
+TRANSLATION_URL="https://raw.githubusercontent.com/SPEED0U/Scefra/main/french_(france)/global.ini"
+DISCORD_URL="https://discord.com/invite/c3CSTa7SAF"
 
 show_menu() {
     clear
